@@ -26711,7 +26711,7 @@ do
 				return proxy
 			end
 			if shadow[key] then return nil end
-			local value = rawget(realEnv, key)
+			local value = realEnv[key]
 			if value == nil then
 				note('env.missing', key)
 				return nil
