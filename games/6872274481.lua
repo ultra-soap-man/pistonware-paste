@@ -26689,12 +26689,12 @@ end
 lookups the payload makes before it fails, so a nil call can be named. ]]
 do
 	local seen, count = {}, 0
-	local readCount, bwReadCount = 0, 0
+	local readCount, writeCount = 0, 0
 	local function note(kind, key, cap)
 		local id = tostring(kind)..':'..tostring(key)
 		if seen[id] then return end
 		seen[id] = true
-		if count >= 360 then return end
+		if count >= 420 then return end
 		if cap and cap <= 0 then return end
 		count += 1
 		pcall(bufferCall, 'log', 'bedwars.diag', id)
@@ -26719,13 +26719,17 @@ do
 			if key == 'getgenv' then
 				return function() return proxy end
 			end
-			if readCount < 70 then
+			if readCount < 150 then
 				readCount += 1
-				note('env.read', key, 70)
+				note('env.read', key, 150)
 			end
 			return value
 		end
 		mt.__newindex = function(self, key, value)
+			if writeCount < 25 then
+				writeCount += 1
+				note('env.write', key, 25)
+			end
 			shadow[key] = true
 			rawset(self, key, value)
 			pcall(rawset, realEnv, key, value)
@@ -26751,22 +26755,27 @@ do
 				pcall(rawset, realBedwars, key, value)
 			end
 			setmetatable(bwProxy, bwMt)
-			local realExec = rawget(realBedwars, 'exec')
-			if type(realExec) == 'table' then
-				local execProxy = {}
-				for k, v in pairs(realExec) do rawset(execProxy, k, v) end
-				setmetatable(execProxy, {
+			local function wrapPlain(targetKey)
+				local realTable = rawget(realBedwars, targetKey)
+				if type(realTable) ~= 'table' or getmetatable(realTable) ~= nil then return end
+				local label = targetKey == 'exec' and 'exec' or ('bedwars.'..targetKey)
+				local wrapped = {}
+				for k, v in pairs(realTable) do rawset(wrapped, k, v) end
+				setmetatable(wrapped, {
 					__index = function(_, key)
-						note('exec.missing', key)
+						note(label..'.missing', key)
 						return nil
 					end,
 					__newindex = function(self, key, value)
 						rawset(self, key, value)
-						pcall(rawset, realExec, key, value)
+						pcall(rawset, realTable, key, value)
 					end,
 				})
-				rawset(realBedwars, 'exec', execProxy)
-				rawset(bwProxy, 'exec', execProxy)
+				rawset(realBedwars, targetKey, wrapped)
+				rawset(bwProxy, targetKey, wrapped)
+			end
+			for _, targetKey in ipairs({'exec', 'bedwars', 'remotes', 'store', 'color', 'uipallet', 'frictionTable', 'RunLoops'}) do
+				wrapPlain(targetKey)
 			end
 			rawset(sharedTable, 'bedwars', bwProxy)
 			note('diag', 'bw-proxy=on')
