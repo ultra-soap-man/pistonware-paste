@@ -645,7 +645,7 @@ do
 			local data
 			for attempt = 1, 4 do
 				local success, res = pcall(function()
-					return pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/'..relPath, true, attempt)
+					return pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/'..relPath, true, attempt)
 				end)
 				if success and res and res ~= '' and res ~= '404: Not Found' then
 					data = res
@@ -1102,7 +1102,7 @@ local function downloadFont(file)
 		if ok and type(body) == 'string' and body ~= '' then return false end
 	end
 	for attempt = 1, 4 do
-		local ok, body = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/themagicpiston/pistonware/main/assets/fonts/'..file, true, attempt)
+		local ok, body = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/assets/fonts/'..file, true, attempt)
 		if ok and fontBodyValid(body) then
 			return pcall(writefile, path, body) and exists(path)
 		end
@@ -2378,7 +2378,7 @@ local function iconImage(name)
 			if type(devLoader) == 'function' then
 				pcall(devLoader, path)
 			else
-				local ok, body = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/themagicpiston/pistonware/main/assets/icons/'..name..'.png', true, 1)
+				local ok, body = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/assets/icons/'..name..'.png', true, 1)
 				if ok and type(body) == 'string' and body:sub(2, 4) == 'PNG' then
 					pcall(writefile, path, body)
 				end
@@ -6505,7 +6505,7 @@ function build.lists()
 		if shared.PistonwareDeveloper and isfile('pistonware/loaderdev.lua') then
 			loadstring(readfile('pistonware/loaderdev.lua'), 'loader')()
 		else
-			local ok, source = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/themagicpiston/pistonware/main/loader.lua', true)
+			local ok, source = pcall(pistonwareHttpGet, 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/loader.lua', true)
 			local chunk = ok and type(source) == 'string' and loadstring(source, 'loader')
 			if not chunk then
 				slinky:notify('Pistonware', 'Could not download the loader to reload. Run the loader again to load the config.', 15, 'alert')
@@ -6636,11 +6636,11 @@ function build.lists()
 	When the API is out (rate limit, a blocked host), the main branch head is read from git's ref
 	advertisement, which costs no API request. ]]
 	function profileSync.latestCommit()
-		local body, reason = profileSync.json('https://api.github.com/repos/themagicpiston/pistonware/commits?path=profiles&sha=main&per_page=1')
+		local body, reason = profileSync.json('https://api.github.com/repos/ultra-soap-man/pistonware-paste/commits?path=profiles&sha=main&per_page=1')
 		if body and type(body[1]) == 'table' and type(body[1].sha) == 'string' then
 			return body[1].sha
 		end
-		local refs = profileSync.get('https://github.com/themagicpiston/pistonware.git/info/refs?service=git-upload-pack')
+		local refs = profileSync.get('https://github.com/ultra-soap-man/pistonware-paste.git/info/refs?service=git-upload-pack')
 		if refs then
 			for line in refs:gmatch('[^\n]+') do
 				local hex, ref = line:match('^(%x+) (%S+)')
@@ -6660,7 +6660,7 @@ function build.lists()
 	API gives nothing, the repository tree the loader read at boot names the files; their shas
 	belong to that commit, so they are left out and make no stamp. ]]
 	function profileSync.listFiles(commit)
-		local body, reason = profileSync.json('https://api.github.com/repos/themagicpiston/pistonware/contents/profiles'..(commit and ('?ref='..commit) or ''))
+		local body, reason = profileSync.json('https://api.github.com/repos/ultra-soap-man/pistonware-paste/contents/profiles'..(commit and ('?ref='..commit) or ''))
 		local files = {}
 		if body then
 			for _, v in body do
@@ -6728,7 +6728,7 @@ function build.lists()
 		local content
 		for attempt = 1, 4 do
 			local suc, res = pcall(function()
-				return pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/'..(commit or 'main')..'/'..relPath, true, attempt)
+				return pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..(commit or 'main')..'/'..relPath, true, attempt)
 			end)
 			if suc and not profileSync.unusableBody(path, res) then
 				content = res
@@ -7545,7 +7545,7 @@ function build.lists()
 			if shared.PistonwareDeveloper and isfile('pistonware/loaderdev.lua') then
 				runChunk(readfile('pistonware/loaderdev.lua'), 'loader')
 			else
-				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/loader.lua', true), 'loader')
+				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/loader.lua', true), 'loader')
 			end
 		end, 'Reset')
 	end
@@ -8598,7 +8598,7 @@ function build.settings()
 			if shared.PistonwareDeveloper and isfile('pistonware/loaderdev.lua') then
 				runChunk(readfile('pistonware/loaderdev.lua'), 'loader')
 			else
-				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/loader.lua', true), 'loader')
+				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/loader.lua', true), 'loader')
 			end
 		end,
 		about = 'Reloads Pistonware'
@@ -8607,7 +8607,7 @@ function build.settings()
 	general:button('Reinstall', {
 		clicked = function()
 			ui.confirm('Delete the pistonware folder and download everything again?', function()
-				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/refs/heads/main/reinstall.lua', true), 'reinstall')
+				runChunk(pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/refs/heads/main/reinstall.lua', true), 'reinstall')
 			end, 'Reinstall')
 		end,
 		about = 'Uninjects, deletes the pistonware folder and downloads everything again'

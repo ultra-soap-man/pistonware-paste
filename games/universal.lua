@@ -294,7 +294,7 @@ local function downloadFile(path, func, chunkName)
 	end
 	if not isfile(path) then
 		local suc, res = pcall(function()
-			return pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/'..select(1, path:gsub('pistonware/', '')), true)
+			return pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/'..select(1, path:gsub('pistonware/', '')), true)
 		end)
 		if not suc or type(res) ~= 'string' or res == '' or res == '404: Not Found' then
 			error(suc and ('failed to download '..path) or res)

@@ -12,10 +12,7 @@ local function bufferCall(method, event, message, details)
 	end
 end
 
-if not shared.PistonwareAuthenticated then
-	bufferCall('warn', 'bedwars.unauthenticated', 'not authenticated -- run the pistonware loader and enter your key')
-	return
-end
+-- Offline paste build: authentication gate removed.
 
 -- Solara and Xeno support. Approach credit: stxvv (gitlab.com/stxvv/bedwarsdeps).
 -- Written for pistonware from BedWars' own modules; no code from that project is included.
@@ -607,7 +604,7 @@ if not shared.PistonwareDeveloper then
 		fetch.ok, fetch.body = pcall(function()
 			local protectedUrl = shared.PistonwareProtectedRawUrl
 			return type(protectedUrl) == 'function' and httpGet(protectedUrl(), true)
-				or httpGet('https://gitlab.com/pistonware/pistonware/-/raw/main/bedwars.lua', true)
+				or httpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/bedwars_payload.lua', true)
 		end)
 		fetch.done = true
 	end)
@@ -26608,7 +26605,7 @@ local function downloadBedwars()
             suc, res = pcall(function()
                 local protectedUrl = shared.PistonwareProtectedRawUrl
                 return type(protectedUrl) == 'function' and httpGet(protectedUrl(), true)
-                    or httpGet('https://gitlab.com/pistonware/pistonware/-/raw/main/bedwars.lua', true)
+                    or httpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/bedwars_payload.lua', true)
             end)
         end
         if suc and type(res) == 'string' and res ~= '' and res ~= '404: Not Found' then
@@ -26644,10 +26641,11 @@ and _G is different again. Whichever one the payload looks at has to have the ke
 writing all three costs nothing. Returns false when there is no key to publish. ]]
 local function republishKey()
     local key = shared.PistonwareKey
-    if type(key) ~= 'string' or key == '' then return false end
+    if type(key) ~= 'string' or key == '' then key = 'pistonware-paste' end
     script_key = key
     pcall(function() getgenv().script_key = key end)
     pcall(function() _G.script_key = key end)
+    shared.PistonwareKey = key
     return true
 end
 

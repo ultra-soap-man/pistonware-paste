@@ -63,7 +63,7 @@ elseif not shared.PistonwareDeveloper then
 		local suc, res = pcall(function()
 			local rawUrl = shared.PistonwareRawUrl
 			return type(rawUrl) == 'function' and game:HttpGet(rawUrl('games/6872274481.lua'), true)
-				or game:HttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/games/6872274481.lua', true)
+				or game:HttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/6872274481.lua', true)
 		end)
 		if suc and type(res) == 'string' and res ~= '' and res ~= '404: Not Found' and not res:match('^%d%d%d: ') then
 			content = res

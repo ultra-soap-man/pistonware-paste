@@ -4,14 +4,7 @@ pcall(function()
 	pistonwareBuffer = type(env.pistonware) == 'table' and env.pistonware.buffer or nil
 end)
 
-if not shared.PistonwareAuthenticated then
-	if type(pistonwareBuffer) == 'table' and type(pistonwareBuffer.warn) == 'function' then
-		pistonwareBuffer.warn('legacy.entrypoint', 'NewMainScript.lua no longer injects on its own -- run loader.lua instead')
-	elseif shared.PistonwareDeveloper == true then
-		warn('[pistonware] NewMainScript.lua no longer injects on its own -- run loader.lua instead')
-	end
-	return
-end
+-- Offline paste build: authentication gate removed.
 
 local isfile = isfile or function(file)
 	local suc, res = pcall(function()
@@ -101,9 +94,9 @@ local function downloadFile(path, func)
 		for attempt = 1, 4 do
 			local suc, res = pcall(function()
 				if isBedwars then
-					return pistonwareProtectedHttpGet('https://gitlab.com/pistonware/pistonware/-/raw/main/bedwars.lua', true, attempt)
+					return pistonwareProtectedHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/bedwars_payload.lua', true, attempt)
 				end
-				return pistonwareHttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/main/'..relPath, true, attempt)
+				return pistonwareHttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/'..relPath, true, attempt)
 			end)
 			if suc and res and res ~= '' and res ~= '404: Not Found' and (path:find('%.lua$') or not unusableBody(path, res)) then
 				content = res
@@ -163,7 +156,7 @@ profile system credit to maxlasertech ]]
 pcall(function()
 	if countProfiles() == 0 then
 		local reqSuc, res = pcall(function()
-			return pistonwareHttpGet('https://api.github.com/repos/themagicpiston/pistonware/contents/profiles', true)
+			return pistonwareHttpGet('https://api.github.com/repos/ultra-soap-man/pistonware-paste/contents/profiles', true)
 		end)
 		if reqSuc and res and res ~= '404: Not Found' then
 			local bodySuc, body = pcall(function()

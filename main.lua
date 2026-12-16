@@ -40,10 +40,7 @@ the next server; the developer queued path restores loaderdev.lua first. All pat
 that state before main.lua is reached, so reaching here without it means the gate was skipped.
 Checked before the uninject below, so a failed check cannot tear down a working instance on its
 way out. ]]
-if not shared.PistonwareAuthenticated then
-	bufferWarn('runtime.unauthenticated', 'not authenticated -- run the pistonware loader and enter your key')
-	return
-end
+-- Offline paste build: authentication gate removed.
 
 local release = type(shared.PistonwareRelease) == 'table' and shared.PistonwareRelease or {
 	channel = 'main',
@@ -89,18 +86,16 @@ local function rewriteReleaseUrl(url)
 		local ok, rewritten = pcall(adapter, value)
 		if ok and type(rewritten) == 'string' then return rewritten end
 	end
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/refs/heads/main/', function()
-		return 'https://raw.githubusercontent.com/themagicpiston/pistonware/'..ref..'/'
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/refs/heads/main/', function()
+		return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..ref..'/'
 	end)
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/main/', function()
-		return 'https://raw.githubusercontent.com/themagicpiston/pistonware/'..ref..'/'
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/main/', function()
+		return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..ref..'/'
 	end)
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/main/', function()
-		return 'https://raw.githubusercontent.com/themagicpiston/pistonware/'..ref..'/'
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/main/', function()
+		return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..ref..'/'
 	end)
-	value = value:gsub('https://gitlab%.com/pistonware/pistonware/%-/raw/main/', function()
-		return 'https://gitlab.com/pistonware/pistonware/-/raw/'..(release.branch or 'main')..'/'
-	end)
+	value = value:gsub('https://gitlab%.com/pistonware/pistonware/%-/raw/main/', 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/')
 	value = value:gsub('([?&]sha=)main', '%1'..ref)
 	value = value:gsub('([?&]ref=)main', '%1'..ref)
 	return value
@@ -110,11 +105,11 @@ shared.PistonwareRewriteUrl = rewriteReleaseUrl
 
 local function projectRawUrl(path, ref)
 	path = tostring(path or ''):gsub('^/', '')
-	return 'https://raw.githubusercontent.com/themagicpiston/pistonware/'..(ref or releaseRef())..'/'..path
+	return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..(ref or releaseRef())..'/'..path
 end
 
 local function protectedRawUrl(ref)
-	return 'https://gitlab.com/pistonware/pistonware/-/raw/'..(ref or release.branch or 'main')..'/bedwars.lua'
+	return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/bedwars_payload.lua'
 end
 
 shared.PistonwareRawUrl = projectRawUrl
@@ -701,7 +696,7 @@ local function finishLoading()
 							local chunk, compileError, source
 							for attempt = 1, 3 do
 								local ok, body = pcall(function()
-									return game:HttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/'..ref..'/loader.lua', true)
+									return game:HttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..ref..'/loader.lua', true)
 								end)
 								source = body
 								if ok and type(body) == 'string' and body ~= '' and body ~= '404: Not Found' then

@@ -10,10 +10,7 @@ local function bufferCall(method, event, message, details)
 	if shared.PistonwareDeveloper == true then warn('[pistonware] '..tostring(message)) end
 end
 
-if not shared.PistonwareAuthenticated then
-	bufferCall('warn', 'lobby.unauthenticated', 'not authenticated -- run the pistonware loader and enter your key')
-	return
-end
+-- Offline paste build: authentication gate removed.
 
 -- Solara and Xeno support. Approach credit: stxvv (gitlab.com/stxvv/bedwarsdeps).
 -- Written for pistonware from BedWars' own modules; no code from that project is included.

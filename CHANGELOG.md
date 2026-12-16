@@ -30,7 +30,7 @@ Fixed queued developer reinjection authorization by restoring the developer load
 Fixed legacy proximity prompt profile settings by migrating them into PromptChanger.
 Fixed invalid profile names by falling back to a usable profile name.
 Fixed public export safety by validating the complete allowlist before publishing.
-Fixed staging synchronization with themagicpiston/pistonware through the upstream merge commit.
+Fixed staging synchronization with ultra-soap-man/pistonware-paste through the upstream merge commit.
 
 Removed the temporary test.txt file from the public projection.
 Removed InteractExtender because it was consolidated into PromptChanger.
@@ -41,12 +41,12 @@ Public script execution:
 
 Main:
 getgenv().PistonwareChannel = 'main'
-loadstring(game:HttpGet("https://raw.githubusercontent.com/themagicpiston/pistonware/refs/heads/main/loader.lua", true))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/refs/heads/main/loader.lua", true))()
 
 Beta:
 getgenv().PistonwareChannel = 'beta'
-loadstring(game:HttpGet("https://raw.githubusercontent.com/themagicpiston/pistonware/refs/heads/beta/loader.lua", true))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/refs/heads/beta/loader.lua", true))()
 
 Nightly:
 getgenv().PistonwareChannel = 'nightly'
-loadstring(game:HttpGet("https://raw.githubusercontent.com/themagicpiston/pistonware/refs/heads/nightly/loader.lua", true))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/refs/heads/nightly/loader.lua", true))()

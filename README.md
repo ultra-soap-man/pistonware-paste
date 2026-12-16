@@ -71,7 +71,7 @@ the matching branch in `scrxpted7327/pistonware-patches`. `main` is the default.
 validated files are pushed. It removes public files that are no longer present in the allowlisted
 projection.
 
-The loader consumes the release branches from `themagicpiston/pistonware`. The patches repository
+The loader consumes the release branches from `ultra-soap-man/pistonware-paste`. The patches repository
 is the writable staging projection; each channel must be reviewed and promoted to the corresponding
 upstream branch before that channel is available from the public loader.
 
@@ -91,7 +91,7 @@ With no `--tree`, it validates a temporary projection of the current private fil
 ```
 
 The importer accepts `--channel main`, `--channel beta`, or `--channel nightly`, clones the
-selected branch of `themagicpiston/pistonware` temporarily, compares only allowlisted paths, and
+selected branch of `ultra-soap-man/pistonware-paste` temporarily, compares only allowlisted paths, and
 reports readable differences. `--apply` copies reviewed public changes into the canonical tree
 without merging Git histories, deleting private-only files, or committing automatically. It fails
 closed when the selected upstream release branch does not exist yet.

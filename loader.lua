@@ -698,20 +698,20 @@ end
 
 local function projectRawUrl(path, ref)
 	path = tostring(path or ''):gsub('^/', '')
-	return 'https://raw.githubusercontent.com/themagicpiston/pistonware/'..sourceRef(ref)..'/'..path
+	return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/'..sourceRef(ref)..'/'..path
 end
 
 local function protectedRawUrl(ref)
-	return 'https://gitlab.com/pistonware/pistonware/-/raw/'..(ref or release.branch)..'/bedwars.lua'
+	return 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/bedwars_payload.lua'
 end
 
 local function rewriteProjectUrl(url)
 	local value = tostring(url or '')
 	local ref = sourceRef()
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/refs/heads/main/', function() return projectRawUrl('', ref) end)
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/main/', function() return projectRawUrl('', ref) end)
-	value = value:gsub('https://raw%.githubusercontent%.com/themagicpiston/pistonware/main/', function() return projectRawUrl('', ref) end)
-	value = value:gsub('https://gitlab%.com/pistonware/pistonware/%-/raw/main/', function() return protectedRawUrl(release.branch):gsub('/bedwars%.lua$', '/') end)
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/refs/heads/main/', function() return projectRawUrl('', ref) end)
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/main/', function() return projectRawUrl('', ref) end)
+	value = value:gsub('https://raw%.githubusercontent%.com/ultra-soap-man/pistonware-paste/main/', function() return projectRawUrl('', ref) end)
+	value = value:gsub('https://gitlab%.com/pistonware/pistonware/%-/raw/main/', 'https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/main/games/')
 	value = value:gsub('(/git/trees/)main', '%1'..release.branch)
 	value = value:gsub('([?&]sha=)main', '%1'..ref)
 	value = value:gsub('([?&]ref=)main', '%1'..ref)
@@ -1174,7 +1174,7 @@ local function fetchRepoTree()
 	end
 	repoTreeTried = true
 	local ok, err = pcall(function()
-		local body, treeErr = githubJson('https://api.github.com/repos/themagicpiston/pistonware/git/trees/'..(release.sourceRef or release.branch)..'?recursive=1')
+		local body, treeErr = githubJson('https://api.github.com/repos/ultra-soap-man/pistonware-paste/git/trees/'..(release.sourceRef or release.branch)..'?recursive=1')
 		if type(body) == 'table' and type(body.tree) == 'table' and type(body.sha) == 'string' then
 			repoTree = body
 			shared.PistonwareRepoTree = body
@@ -1210,7 +1210,7 @@ ref advertisement -- what `git clone` reads first -- lists every branch as a pkt
 '<4 hex length><40 hex sha> refs/heads/<name>'. The first line also carries HEAD and the
 capability list after a NUL, which the ref match below never reaches for a branch. ]]
 local function commitFromGitRefs()
-	local body, err = githubGet('https://github.com/themagicpiston/pistonware.git/info/refs?service=git-upload-pack')
+	local body, err = githubGet('https://github.com/ultra-soap-man/pistonware-paste.git/info/refs?service=git-upload-pack')
 	if not body then return nil, err end
 	local wanted = 'refs/heads/'..release.branch
 	for line in body:gmatch('[^\n]+') do
@@ -1229,7 +1229,7 @@ end
 
 -- Second non-API source: the branch's commit feed, newest commit first.
 local function commitFromFeed()
-	local body, err = githubGet('https://github.com/themagicpiston/pistonware/commits/'..release.branch..'.atom')
+	local body, err = githubGet('https://github.com/ultra-soap-man/pistonware-paste/commits/'..release.branch..'.atom')
 	if not body then return nil, err end
 	local sha = body:match('Grit::Commit/(%x+)')
 	if validCommit(sha) then return sha end
@@ -1251,7 +1251,7 @@ local function fetchBranchCommit()
 	branchCommitTried = true
 	local reasons = {}
 	local ok, err = pcall(function()
-		local body, apiErr = githubJson('https://api.github.com/repos/themagicpiston/pistonware/branches/'..release.branch)
+		local body, apiErr = githubJson('https://api.github.com/repos/ultra-soap-man/pistonware-paste/branches/'..release.branch)
 		local commit = type(body) == 'table' and type(body.commit) == 'table' and body.commit.sha
 		if validCommit(commit) then
 			branchCommit = commit
@@ -2898,304 +2898,19 @@ boot, lets a second execution past the duplicate-execution guard while the promp
 window during a check that then succeeds still stops the boot, but the key stays saved. In the
 public build the licence line then shows a lifetime key or the time left. ]]
 do
-	local httpService = cloneref(game:GetService('HttpService'))
-
-	local canPaste = (getclipboard ~= nil) or (syn ~= nil and syn.read_clipboard ~= nil)
-	local function clipboardGet()
-		local fn = getclipboard or (syn and syn.read_clipboard)
-		if not fn then return nil end
-		local ok, res = pcall(fn)
-		if ok and type(res) == 'string' then return res end
-		return nil
-	end
-	local function clipboardSet(text)
-		if not setclipboard then return false end
-		return (pcall(setclipboard, text))
-	end
-
-	local function copyLink(name, url, say)
-		if url == '' then
-			say(t('link_missing', name), 'err')
-			return
-		end
-		if clipboardSet(url) then
-			say(t('link_copied', name))
-		else
-			say(t('copy_failed'), 'err')
-		end
-	end
-
-	local hasFiles = (isfile and readfile and writefile) and true or false
-	local function readSavedKey()
-		if not hasFiles then return nil end
-		local ok, key = pcall(function()
-			if isfile(KEY_FILE) then
-				local decoded = httpService:JSONDecode(readfile(KEY_FILE))
-				if type(decoded) == 'table' then return decoded.key end
-			end
-			return nil
-		end)
-		return ok and key or nil
-	end
-	local function saveKey(key)
-		if not hasFiles then return end
-		pcall(function()
-			writefile(KEY_FILE, httpService:JSONEncode({key = key, saved = os.time()}))
-		end)
-	end
-	local function deleteSavedKey()
-		pcall(function()
-			if isfile(KEY_FILE) then
-				delfile(KEY_FILE)
-			end
-		end)
-	end
-
-	local function shortError(err, limit)
-		return safeText(err, limit or 160)
-	end
-
-	local function errorMessage(err)
-		return shortError(select(1, tostring(err or ''):gsub('^.-:%d+: ', '')), 90)
-	end
-
-	local api, apiCooldown, apiFailure, apiDetail
-	local function getApi()
-		if api then return api end
-		if apiCooldown and os.clock() < apiCooldown then return nil end
-
-		for attempt = 1, 3 do
-			local ok, body = pcall(function()
-				return httpGet('https://sdkapi-public.luarmor.net/library.lua', true)
-			end)
-			if not ok then
-				apiFailure, apiDetail = 'network', shortError(body)
-			elseif type(body) ~= 'string' or body == '' then
-				apiFailure, apiDetail = 'no response', 'the request came back empty'
-			else
-				local chunk, compileError = loadstring(body, 'luarmor')
-				if not chunk then
-					apiFailure, apiDetail = 'blocked', shortError(compileError)
-				else
-					local ranOk, lib = pcall(chunk)
-					if not ranOk then
-						apiFailure, apiDetail = 'library error', shortError(lib)
-					elseif type(lib) ~= 'table' or type(lib.check_key) ~= 'function' then
-						apiFailure, apiDetail = 'bad library', 'the SDK loaded without a check_key'
-					else
-						lib.script_id = SCRIPT_ID
-						api = lib
-						apiFailure, apiDetail = nil, nil
-						return api
-					end
-				end
-			end
-			if attempt < 3 then task.wait(attempt) end
-		end
-
-		apiCooldown = os.clock() + 5
-		logger:warn('key.library', 'could not load the LuaArmor SDK', {reason = apiFailure, detail = apiDetail})
-		return nil
-	end
-	local function checkKey(key)
-		local lib = getApi()
-		if not lib then
-			return {code = 'UNKNOWN_ERROR', library = true, message = t('no_library', apiFailure or 'unknown')}
-		end
-		local ok, status = pcall(function()
-			return lib.check_key(key)
-		end)
-		if ok and type(status) == 'table' and status.code then return status end
-		if not ok then logger:warn('key.check', 'check_key failed', {detail = shortError(status)}) end
-		return {code = 'UNKNOWN_ERROR', library = true, message = t('check_error', ok and 'no response' or errorMessage(status))}
-	end
-
-	local function authenticate(key)
-		script_key = key
-		pcall(function() getgenv().script_key = key end)
-		pcall(function() _G.script_key = key end)
-		shared.PistonwareKey = key
-		shared.PistonwareAuthenticated = true
-	end
-
-	shared.PistonwareAuthenticated = nil
-
-	do
-		local reason
-		local notice
-
-		local savedKey = readSavedKey()
-		if savedKey then
-			savedKey = trim(savedKey)
-			if savedKey == '' then savedKey = nil end
-		end
-
-		local candidates, seen = {}, {}
-		local function offer(value)
-			if type(value) ~= 'string' then return end
-			value = trim(value)
-			if value == '' or seen[value] then return end
-			seen[value] = true
-			table.insert(candidates, value)
-		end
-
-		for _, src in {
-			function() return script_key end,
-			function() return getgenv().script_key end,
-			function() return _G.script_key end
-		} do
-			local ok, value = pcall(src)
-			if ok then offer(value) end
-		end
-		offer(shared.PistonwareKey)
-		offer(savedKey)
-
-		for _, candidate in candidates do
-			local status = checkKey(candidate)
-			local code = status.code
-			local fromDisk = candidate == savedKey
-			if code == 'KEY_VALID' then
-				rememberExpiry(status)
-				authenticate(candidate)
-				if candidate ~= savedKey then saveKey(candidate) end
-				break
-			elseif code == 'KEY_EXPIRED' then
-				reason = fromDisk and t('saved_expired') or t('expired')
-			elseif code == 'KEY_HWID_LOCKED' then
-				reason = fromDisk and t('saved_hwid') or t('hwid_locked')
-			elseif code == 'KEY_INCORRECT' then
-				if fromDisk then deleteSavedKey() end
-				reason = fromDisk and t('saved_incorrect') or t('incorrect')
-			elseif code == 'KEY_BANNED' then
-				if fromDisk then deleteSavedKey() end
-				reason = fromDisk and t('saved_banned') or t('banned')
-			elseif status.library then
-				notice = status.message
-			end
-		end
-
-		if not shared.PistonwareAuthenticated then
-			local canPrompt = false
-			for attempt = 1, 3 do
-				if attempt == 1 and not isReload and not console:IsAborted() then
-					canPrompt = true
-					break
-				end
-				local built, upgraded = pcall(createConsole)
-				if built and upgraded then
-					console = upgraded
-					logger:bindConsole(console)
-					canPrompt = true
-					break
-				end
-				logger:warn('key.console', 'could not build the key prompt console', {attempt = attempt})
-				task.wait(0.5)
-			end
-
-			console:SetStatus('KEY SYSTEM', nil, '<')
-			console:SetProgress(0.1)
-
-			shared.PistonwareKeyPrompt = bootStamp
-			flushLogs()
-
-			local key = console:AskKey({
-				message = reason or notice or t('enter_key'),
-				messageKind = (reason or notice) and 'err' or nil,
-				placeholder = t('placeholder'),
-				footer = t('footer'),
-				pasteText = t('paste'),
-				pasteTip = t('tip_paste'),
-				submitText = t('submit'),
-				submitTip = t('tip_submit'),
-				helpText = t('need_help'),
-				helpTip = t('tip_help'),
-				links = {
-					{text = t('work_ink'), width = 200, tooltip = t('tip_work_ink'), onClick = function(say)
-						copyLink('Work.ink', WORKINK_URL, say)
-					end},
-					{text = t('loot_labs'), tooltip = t('tip_loot_labs'), onClick = function(say)
-						copyLink('LootLabs', LOOTLABS_URL, say)
-					end}
-				},
-				onPaste = canPaste and function(say)
-					local clip = clipboardGet()
-					if clip and trim(clip) ~= '' then
-						say(t('pasted'))
-						return trim(clip)
-					end
-					say(t('clipboard_empty'), 'err')
-					return nil
-				end or nil,
-				onHelp = function(say)
-					if clipboardSet(HELP_URL) then
-						say(t('help_copied'))
-					else
-						say(t('copy_failed'), 'err')
-					end
-				end,
-				onSubmit = function(key, say)
-					if key == '' then
-						say(t('empty_key'), 'err')
-						return false
-					end
-					if #key < 8 then
-						say(t('bad_format'), 'err')
-						return false
-					end
-					say(t('checking'))
-					local status = checkKey(key)
-					local code = status.code
-					if code == 'KEY_VALID' then
-						saveKey(key)
-						rememberExpiry(status)
-						say(t('valid_loading', keyDetail(status)), 'ok')
-						authenticate(key)
-						return true
-					elseif code == 'KEY_HWID_LOCKED' then
-						say(t('hwid_locked'), 'err')
-					elseif code == 'KEY_EXPIRED' then
-						say(t('expired'), 'err')
-					elseif code == 'KEY_BANNED' then
-						say(t('banned'), 'err')
-					elseif code == 'KEY_INCORRECT' then
-						say(t('incorrect'), 'err')
-					elseif code == 'KEY_INVALID' then
-						say(t('invalid_format'), 'err')
-					elseif status.library then
-						say(status.message, 'err')
-					else
-						say(t('check_failed', tostring(status.message), tostring(code)), 'err')
-					end
-					return false
-				end
-			})
-
-			if shared.PistonwareKeyPrompt == bootStamp then
-				shared.PistonwareKeyPrompt = nil
-			end
-
-			if not key or console:IsAborted() then
-				local message = (not canPrompt) and t('headless') or t('cancelled')
-				if not console:IsAborted() then
-					console:Fail(message)
-				end
-				logger:warn('loader.cancelled', message)
-				releaseBoot()
-				return
-			end
-		end
-	end
+	-- Offline paste build: skip the LuaArmor key gate entirely and publish a
+	-- placeholder key so every later component sees the globals it expects.
+	local bypassKey = 'pistonware-paste'
+	script_key = bypassKey
+	pcall(function() getgenv().script_key = bypassKey end)
+	pcall(function() _G.script_key = bypassKey end)
+	shared.PistonwareKey = bypassKey
+	shared.PistonwareAuthenticated = true
 
 	phase('key gate')
 	console:SetStatus('INJECTING')
 	if PUBLIC_BUILD then
-		local expire = tonumber(shared.PistonwareKeyExpire)
-		local left = expire and expire > 0 and formatDuration(expire - os.time()) or nil
-		if expire == -1 then
-			console:SetLicense(t('license_lifetime'))
-		elseif left then
-			console:SetLicense(t('license_expires', left))
-		end
+		console:SetLicense(t('license_lifetime'))
 	end
 	console:SetLine('Injecting into ROBLOX...')
 	console:SetProgress(0.12)
@@ -3441,7 +3156,7 @@ pcall(rawset, shared, 'PistonwareLoaderBoot', nil)
 local chunk, from
 for attempt = 1, 3 do
 	local fetched, source = pcall(function()
-		return game:HttpGet('https://raw.githubusercontent.com/themagicpiston/pistonware/refs/heads/'..loaderBranch..'/loader.lua', true)
+		return game:HttpGet('https://raw.githubusercontent.com/ultra-soap-man/pistonware-paste/refs/heads/'..loaderBranch..'/loader.lua', true)
 	end)
 	if fetched and type(source) == 'string' and source ~= '' and source ~= '404: Not Found' then
 		local compileError
