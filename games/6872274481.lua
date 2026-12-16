@@ -26685,6 +26685,97 @@ if not republishKey() then
     return failure
 end
 
+--[[ Offline paste diagnostics: trace which environment, shared.bedwars and exec
+lookups the payload makes before it fails, so a nil call can be named. ]]
+do
+	local seen, count = {}, 0
+	local readCount, bwReadCount = 0, 0
+	local function note(kind, key, cap)
+		local id = tostring(kind)..':'..tostring(key)
+		if seen[id] then return end
+		seen[id] = true
+		if count >= 360 then return end
+		if cap and cap <= 0 then return end
+		count += 1
+		pcall(bufferCall, 'log', 'bedwars.diag', id)
+	end
+	local okEnv, envOf = pcall(getfenv, bedwarsFn)
+	local realEnv = okEnv and type(envOf) == 'table' and envOf or nil
+	note('diag', 'env='..tostring(type(envOf)))
+	if realEnv then
+		local proxy, shadow = {}, {}
+		local mt = {}
+		mt.__index = function(_, key)
+			if key == '_G' then
+				note('env.read', '_G', 60)
+				return proxy
+			end
+			if shadow[key] then return nil end
+			local value = rawget(realEnv, key)
+			if value == nil then
+				note('env.missing', key)
+				return nil
+			end
+			if key == 'getgenv' then
+				return function() return proxy end
+			end
+			if readCount < 70 then
+				readCount += 1
+				note('env.read', key, 70)
+			end
+			return value
+		end
+		mt.__newindex = function(self, key, value)
+			shadow[key] = true
+			rawset(self, key, value)
+			pcall(rawset, realEnv, key, value)
+		end
+		setmetatable(proxy, mt)
+		local okSet, setErr = pcall(setfenv, bedwarsFn, proxy)
+		note('diag', 'setfenv='..tostring(okSet)..' '..tostring(setErr or ''))
+	end
+	local sharedTable = rawget(realEnv or {}, 'shared')
+	if type(sharedTable) ~= 'table' then sharedTable = shared end
+	if type(sharedTable) == 'table' then
+		local realBedwars = rawget(sharedTable, 'bedwars')
+		if type(realBedwars) == 'table' then
+			local bwProxy = {}
+			for k, v in pairs(realBedwars) do rawset(bwProxy, k, v) end
+			local bwMt = {}
+			bwMt.__index = function(_, key)
+				note('bedwars.missing', key)
+				return nil
+			end
+			bwMt.__newindex = function(self, key, value)
+				rawset(self, key, value)
+				pcall(rawset, realBedwars, key, value)
+			end
+			setmetatable(bwProxy, bwMt)
+			local realExec = rawget(realBedwars, 'exec')
+			if type(realExec) == 'table' then
+				local execProxy = {}
+				for k, v in pairs(realExec) do rawset(execProxy, k, v) end
+				setmetatable(execProxy, {
+					__index = function(_, key)
+						note('exec.missing', key)
+						return nil
+					end,
+					__newindex = function(self, key, value)
+						rawset(self, key, value)
+						pcall(rawset, realExec, key, value)
+					end,
+				})
+				rawset(realBedwars, 'exec', execProxy)
+				rawset(bwProxy, 'exec', execProxy)
+			end
+			rawset(sharedTable, 'bedwars', bwProxy)
+			note('diag', 'bw-proxy=on')
+		else
+			note('diag', 'bw-proxy=no-table:'..type(realBedwars))
+		end
+	end
+end
+
 if shared.slinky ~= slinky then return end
 local ok, result = xpcall(bedwarsFn, errorTrace)
 if not ok then
