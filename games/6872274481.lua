@@ -26739,21 +26739,22 @@ do
 			local real = rawget(proxy, libName)
 			if type(real) ~= 'table' then real = realEnv[libName] end
 			if type(real) ~= 'table' then return end
-			local wrapped = {}
-			for k, v in pairs(real) do wrapped[k] = v end
 			local realCreate = rawget(real, 'create')
-			if type(realCreate) == 'function' then
-				wrapped.create = function(...)
-					local a = ...
-					local ok, r = pcall(realCreate, ...)
-					if not ok then
-						note('diag', libName .. '.create.arg1=' .. tostring(a) .. ' type=' .. type(a))
-						note('diag', libName .. '.create.err=' .. tostring(r))
-						error(r, 0)
-					end
-					return r
+			if type(realCreate) ~= 'function' then return end
+			local wrapped = setmetatable({}, {
+				__index = real,
+				__newindex = function(_, k, v) rawset(real, k, v) end,
+			})
+			rawset(wrapped, 'create', function(...)
+				local a = ...
+				local ok, r = pcall(realCreate, ...)
+				if not ok then
+					note('diag', libName .. '.create.arg1=' .. tostring(a) .. ' type=' .. type(a))
+					note('diag', libName .. '.create.err=' .. tostring(r))
+					error(r, 0)
 				end
-			end
+				return r
+			end)
 			rawset(proxy, libName, wrapped)
 		end
 		wrapCreate('buffer')
