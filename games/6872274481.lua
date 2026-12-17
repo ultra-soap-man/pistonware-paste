@@ -26817,18 +26817,12 @@ do
 end
 
 if shared.slinky ~= slinky then return end
-local payloadArg = shared.PistonwareKey
+local payloadArg = rawget(shared, 'PistonwareModuleId')
 if type(payloadArg) ~= 'string' or payloadArg == '' then
-	payloadArg = rawget(getgenv and getgenv() or {}, 'script_key')
+	payloadArg = rawget(getgenv and getgenv() or {}, 'PistonwareModuleId')
 end
 if type(payloadArg) ~= 'string' or payloadArg == '' then
-	payloadArg = rawget(_G, 'script_key')
-end
-if type(payloadArg) ~= 'string' or payloadArg == '' then
-	payloadArg = script_key
-end
-if type(payloadArg) ~= 'string' or payloadArg == '' then
-	payloadArg = 'pistonware-paste'
+	payloadArg = '81d0bef710f-novend'
 end
 pcall(bufferCall, 'log', 'bedwars.diag', 'payload.arg=' .. tostring(payloadArg))
 local ok, result = xpcall(function()
