@@ -26735,6 +26735,29 @@ do
 			rawset(proxy, 'math_floor_precision', mfp)
 			note('diag', 'shim:math_floor_precision')
 		end
+		local function wrapCreate(libName)
+			local real = rawget(proxy, libName)
+			if type(real) ~= 'table' then real = realEnv[libName] end
+			if type(real) ~= 'table' then return end
+			local wrapped = {}
+			for k, v in pairs(real) do wrapped[k] = v end
+			local realCreate = rawget(real, 'create')
+			if type(realCreate) == 'function' then
+				wrapped.create = function(...)
+					local a = ...
+					local ok, r = pcall(realCreate, ...)
+					if not ok then
+						note('diag', libName .. '.create.arg1=' .. tostring(a) .. ' type=' .. type(a))
+						note('diag', libName .. '.create.err=' .. tostring(r))
+						error(r, 0)
+					end
+					return r
+				end
+			end
+			rawset(proxy, libName, wrapped)
+		end
+		wrapCreate('buffer')
+		wrapCreate('table')
 		mt.__index = function(_, key)
 			if key == '_G' then
 				note('env.read', '_G', 60)
