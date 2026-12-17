@@ -26735,6 +26735,27 @@ do
 			rawset(proxy, 'math_floor_precision', mfp)
 			note('diag', 'shim:math_floor_precision')
 		end
+		local function wrapCreate(libName)
+			local real = rawget(proxy, libName)
+			if type(real) ~= 'table' then real = realEnv[libName] end
+			if type(real) ~= 'table' then return end
+			local realCreate = rawget(real, 'create')
+			if type(realCreate) ~= 'function' then return end
+			local wrapped = setmetatable({}, {
+				__index = real,
+				__newindex = function(_, k, v) rawset(real, k, v) end,
+			})
+			rawset(wrapped, 'create', function(n, ...)
+				if type(n) ~= 'number' or n ~= n or n < 0 or n == math.huge or n == -math.huge or n % 1 ~= 0 or n > 1073741824 then
+					note('diag', libName .. '.create.bad=' .. tostring(n) .. ' type=' .. type(n))
+					error(libName .. '.create bad size: ' .. tostring(n), 0)
+				end
+				return realCreate(n, ...)
+			end)
+			rawset(proxy, libName, wrapped)
+		end
+		wrapCreate('buffer')
+		wrapCreate('table')
 		mt.__index = function(_, key)
 			if key == '_G' then
 				note('env.read', '_G', 60)
@@ -26817,7 +26838,23 @@ do
 end
 
 if shared.slinky ~= slinky then return end
-local ok, result = xpcall(bedwarsFn, errorTrace)
+local payloadArg = shared.PistonwareKey
+if type(payloadArg) ~= 'string' or payloadArg == '' then
+	payloadArg = rawget(getgenv and getgenv() or {}, 'script_key')
+end
+if type(payloadArg) ~= 'string' or payloadArg == '' then
+	payloadArg = rawget(_G, 'script_key')
+end
+if type(payloadArg) ~= 'string' or payloadArg == '' then
+	payloadArg = script_key
+end
+if type(payloadArg) ~= 'string' or payloadArg == '' then
+	payloadArg = 'pistonware-paste'
+end
+pcall(bufferCall, 'log', 'bedwars.diag', 'payload.arg=' .. tostring(payloadArg))
+local ok, result = xpcall(function()
+	return bedwarsFn(payloadArg)
+end, errorTrace)
 if not ok then
     local failure = bootFailure('bedwars.payload.execute', result)
 	bufferCall('error', failure.stage, failure.error)
