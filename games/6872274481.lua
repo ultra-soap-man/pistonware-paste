@@ -26705,6 +26705,26 @@ do
 	if realEnv then
 		local proxy, shadow = {}, {}
 		local mt = {}
+		local function seedProxy()
+			local names = {
+				'table','string','math','bit32','buffer','coroutine','task','debug','os','utf8',
+				'Vector2','Vector3','CFrame','Color3','UDim2','UDim','Rect','Instance','Enum','Ray',
+				'RaycastParams','OverlapParams','Region3','NumberRange','NumberSequence','ColorSequence',
+				'ColorSequenceKeypoint','NumberSequenceKeypoint','TweenInfo','BrickColor','Faces','Axes',
+				'DateTime','Random','Path2DControlPoint','PathWaypoint','Font','Vector3int16','Vector2int16',
+				'DockWidgetPluginGuiInfo','PhysicalProperties',
+				'game','workspace','script','shared','_VERSION',
+				'typeof','type','pcall','xpcall','tonumber','tostring','select','unpack','next','pairs','ipairs',
+				'rawget','rawset','rawequal','rawlen','getmetatable','setmetatable','getfenv','setfenv',
+				'loadstring','require','spawn','delay','wait','tick','time','elapsedTime','ElapsedTime','print','warn','error','assert',
+				'collectgarbage','newproxy','gcinfo','ypcall','Version','version','settings','UserSettings'
+			}
+			for _, name in ipairs(names) do
+				local value = realEnv[name]
+				if value ~= nil then rawset(proxy, name, value) end
+			end
+		end
+		seedProxy()
 		mt.__index = function(_, key)
 			if key == '_G' then
 				note('env.read', '_G', 60)
@@ -26723,6 +26743,7 @@ do
 				readCount += 1
 				note('env.read', key, 150)
 			end
+			rawset(proxy, key, value)
 			return value
 		end
 		mt.__newindex = function(self, key, value)
