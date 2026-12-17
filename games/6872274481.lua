@@ -26725,6 +26725,16 @@ do
 			end
 		end
 		seedProxy()
+		if rawget(proxy, 'math_floor_precision') == nil then
+			local mfp = realEnv['math_floor_precision']
+			if type(mfp) ~= 'function' then
+				mfp = function(n)
+					return math.floor(tonumber(n) or 0)
+				end
+			end
+			rawset(proxy, 'math_floor_precision', mfp)
+			note('diag', 'shim:math_floor_precision')
+		end
 		mt.__index = function(_, key)
 			if key == '_G' then
 				note('env.read', '_G', 60)
