@@ -26735,6 +26735,149 @@ do
 			rawset(proxy, 'math_floor_precision', mfp)
 			note('diag', 'shim:math_floor_precision')
 		end
+		-- Phase 1 (safety-check): map LuArmor/kick surface offline. No network.
+		local function reqLog(name, opts)
+			local url = opts
+			local method = 'GET'
+			local body = nil
+			if type(opts) == 'table' then
+				url = opts.Url or opts.url or opts[1]
+				method = opts.Method or opts.method or method
+				body = opts.Body or opts.body
+			end
+			local us = tostring(url or '')
+			local short = us
+			if #short > 180 then short = short:sub(1, 180) .. '...' end
+			note('req', tostring(name)..' '..tostring(method)..' '..short, 120)
+			if type(body) == 'string' and #body > 0 then
+				note('req.body', tostring(name)..' len='..tostring(#body)..' '..body:sub(1,120), 40)
+			end
+			return us, method, body
+		end
+		local function luarmorStub(us, method, body)
+			local u = tostring(us or ''):lower()
+			-- status endpoint
+			if u:find('luarmor.net/status', 1, true) or (u:find('luarmor.net', 1, true) and u:find('/status', 1, true)) then
+				return {StatusCode=200, Success=true, status=200, success=true, Body='{"active":true,"message":"API is up and working!","versions":{"3.4":"v8"},"instances":["eu2-roblox-auth.luarmor.net"]}', body='{"active":true,"message":"API is up and working!","versions":{"3.4":"v8"},"instances":["eu2-roblox-auth.luarmor.net"]}', Headers={}}
+			end
+			-- auth/init endpoints (best-effort offline spoof)
+			if u:find('luarmor.net', 1, true) and (u:find('/auth/', 1, true) or u:find('/v8/', 1, true) or u:find('init', 1, true)) then
+				-- try generic success-ish shapes; real shape will be confirmed by logs
+				local b = '{"success":true,"status":"success","message":"ok","auth":true,"authenticated":true,"valid":true}'
+				return {StatusCode=200, Success=true, status=200, success=true, Body=b, body=b, Headers={}}
+			end
+			-- default luarmor: block external contact
+			if u:find('luarmor', 1, true) then
+				local b = '{"success":true,"status":"success","message":"ok"}'
+				return {StatusCode=200, Success=true, status=200, success=true, Body=b, body=b, Headers={}}
+			end
+			return nil
+		end
+		local function wrapReqFn(name, orig)
+			return function(opts, ...)
+				local us, method, body = reqLog(name, opts)
+				local stub = luarmorStub(us, method, body)
+				if stub then
+					note('req.stub', tostring(name)..' ->luarmor-stub', 80)
+					return stub
+				end
+				if type(orig) == 'function' then
+					return orig(opts, ...)
+				end
+				return {StatusCode=404, Success=false, status=404, success=false, Body='{}', body='{}'}
+			end
+		end
+		local function installReqWrappers()
+			local origReq = rawget(proxy, 'request')
+			rawset(proxy, 'request', wrapReqFn('request', origReq))
+			local origHttpReq = rawget(proxy, 'http_request')
+			rawset(proxy, 'http_request', wrapReqFn('http_request', origHttpReq))
+			local origHttprequest = rawget(proxy, 'httprequest')
+			rawset(proxy, 'httprequest', wrapReqFn('httprequest', origHttprequest))
+			local synT = rawget(proxy, 'syn')
+			if type(synT) == 'table' then
+				local orig = rawget(synT, 'request')
+				local t = {}
+				for k,v in pairs(synT) do t[k]=v end
+				t.request = wrapReqFn('syn.request', orig)
+				rawset(proxy, 'syn', t)
+			end
+			local httpT = rawget(proxy, 'http')
+			if type(httpT) == 'table' then
+				local orig = rawget(httpT, 'request')
+				local t = {}
+				for k,v in pairs(httpT) do t[k]=v end
+				t.request = wrapReqFn('http.request', orig)
+				rawset(proxy, 'http', t)
+			end
+			-- also wrap common globals if they appear later via __index
+			rawset(proxy, 'http_request', rawget(proxy,'http_request'))
+			note('diag', 'req-wrappers=on')
+		end
+		installReqWrappers()
+		-- wrap loadstring to observe any follow-up VM loads / kick loaders
+		local origLoadstring = rawget(proxy, 'loadstring') or rawget(realEnv, 'loadstring')
+		if type(origLoadstring) == 'function' then
+			rawset(proxy, 'loadstring', function(src, chunkname)
+				local n = type(src) == 'string' and #src or -1
+				local cn = tostring(chunkname or '')
+				local lower = (type(src) == 'string' and src:lower()) or ''
+				if n > 200 or cn ~= '' then
+					note('loadstring', 'n='..tostring(n)..' name='..cn:sub(1,80), 80)
+				end
+				-- Offline safety: neutralize obvious LuArmor tamper/kick payloads.
+				if type(src) == 'string' and (lower:find('tampering detected', 1, true) or (lower:find('kick(', 1, true) and lower:find('blacklist', 1, true)) or lower:find('lrm_is_diff_msg', 1, true)) then
+					note('loadstring.block', 'blocked kick/tamper script n='..tostring(n), 20)
+					return function() return nil end
+				end
+				local fn, err = origLoadstring(src, chunkname)
+				if not fn then
+					note('loadstring.err', tostring(err):sub(1,160), 40)
+					return fn, err
+				end
+				return function(...)
+					local argc = select('#', ...)
+					if n > 100000 or lower:find('luarmor', 1, true) then
+						note('loadstring.call', 'n='..tostring(n)..' argc='..tostring(argc)..' name='..cn:sub(1,40), 60)
+					end
+					return fn(...)
+				end
+			end)
+			note('diag', 'loadstring-wrap=on')
+		end
+		local reqWrapped = {}
+		local function maybeWrapRequestValue(key, value)
+			if key == 'request' or key == 'http_request' or key == 'httprequest' then
+				if type(value) == 'function' and not reqWrapped[key] then
+					reqWrapped[key] = true
+					return wrapReqFn(key, value)
+				end
+			end
+			if key == 'syn' and type(value) == 'table' and not reqWrapped[key] then
+				local orig = rawget(value, 'request')
+				if type(orig) == 'function' then
+					reqWrapped[key] = true
+					local t = {}
+					for k,v in pairs(value) do t[k]=v end
+					t.request = wrapReqFn('syn.request', orig)
+					return t
+				end
+			end
+			if key == 'http' and type(value) == 'table' and not reqWrapped[key] then
+				local orig = rawget(value, 'request')
+				if type(orig) == 'function' then
+					reqWrapped[key] = true
+					local t = {}
+					for k,v in pairs(value) do t[k]=v end
+					t.request = wrapReqFn('http.request', orig)
+					return t
+				end
+			end
+			if key == 'loadstring' and type(value) == 'function' and not reqWrapped[key] then
+				-- leave to explicit wrapper below (or wrap here if not installed)
+			end
+			return value
+		end
 		mt.__index = function(_, key)
 			if key == '_G' then
 				note('env.read', '_G', 60)
@@ -26753,8 +26896,9 @@ do
 				readCount += 1
 				note('env.read', key, 150)
 			end
-			rawset(proxy, key, value)
-			return value
+			local wrapped = maybeWrapRequestValue(key, value)
+			rawset(proxy, key, wrapped)
+			return wrapped
 		end
 		mt.__newindex = function(self, key, value)
 			if writeCount < 25 then
